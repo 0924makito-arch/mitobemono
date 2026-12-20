@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<title>CR水戸部物語 シミュレーター</title>
+<meta name="claude:search" content="ファン制作の架空パチンコ機種「CR水戸部物語」のシミュレーター。リーチ演出、先バレ、保留変化、LUSH連チャンを遊べる。パチンコ実機風のスマホ向けゲーム。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#fff7e6;--fg:#2a1a3a;--card:#fff;--line:#e3c98c;--acc:#e8318a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1226;--fg:#f6ecff;--card:#2a1c3a;--line:#5a3d7a}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:"Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;max-width:480px;margin:0 auto;padding:10px}
+h1{font-size:18px;margin:4px 0 8px;text-align:center}
+#hud{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px}
+#hud div{background:var(--card);border:2px solid var(--line);border-radius:10px;padding:4px 6px;font-size:11px;text-align:center}
+#hud b{display:block;font-size:15px}
+#stage{height:300px;border-radius:14px;background:#14213d;color:#fff;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:10px;transition:background .3s;border:3px solid var(--acc)}
+#chars{display:flex;gap:10px;align-items:flex-end;height:110px}
+#msg{font-size:18px;font-weight:800;text-align:center;min-height:56px;display:flex;align-items:center;line-height:1.35}
+#reels{display:flex;gap:8px}
+#reels span{width:50px;height:60px;background:#fff;color:#c00;font-size:40px;font-weight:900;border-radius:8px;text-align:center;line-height:60px}
+#cut{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:44px;font-weight:900;z-index:5;text-shadow:0 0 12px #000}
+#title{position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:34px;font-weight:900;text-align:center;color:#ffd700;background:#000;z-index:6;text-shadow:0 0 18px #ffb300}
+#hold{display:flex;gap:8px;justify-content:center;margin:8px 0}
+.h{width:44px;height:44px;border-radius:50%;background:#999;display:flex;align-items:center;justify-content:center;font-size:22px;position:relative;border:2px solid var(--line);color:#fff;font-weight:900}
+.h i{position:absolute;bottom:-6px;font-size:10px;font-style:normal;background:#e8318a;border-radius:6px;padding:0 3px}
+.row{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}
+button,select{font:inherit;font-size:14px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--fg);padding:8px 10px}
+button.main{background:var(--acc);color:#fff;border-color:var(--acc);font-weight:800;flex:1}
+button.on{background:#2a9d8f;color:#fff;border-color:#2a9d8f}
+label{font-size:12px;display:flex;align-items:center;gap:3px}
+.zoom{animation:zm .4s infinite alternate}@keyframes zm{from{transform:scale(1.9) rotate(-6deg)}to{transform:scale(2.4) rotate(6deg)}}
+.lvr{width:26px;height:110px;margin:10px auto;background:#999;border-radius:13px;position:relative;cursor:pointer}.lvr i{position:absolute;left:-9px;top:-10px;width:44px;height:44px;border-radius:50%;background:radial-gradient(#f66,#b00);transition:top .25s}.lvr.pull i{top:78px}#lv{height:70px;margin:12px 20px}#lv.pull i{top:38px}.shake{animation:sh .3s 3}@keyframes sh{50%{transform:translateX(6px)}}
+@media(prefers-reduced-motion:reduce){.shake{animation:none}}
+#log{font-size:11px;opacity:.8;min-height:16px;text-align:center}
+</style></head><body>
+<h1>CR水戸部物語 LUSHシミュレーター</h1>
+<div id="hud"></div>
+<div id="stage"><div id="chars"></div><div id="msg">スタートを押してね</div><div id="reels"><span>7</span><span>7</span><span>7</span></div><div id="cut"></div><div id="title"></div></div>
+<div id="hold"></div>
+
+<div class="row"><button class="main" id="b1">1回転</button><button class="main" id="b2">オート</button><button class="main" id="b3">当たりまでスキップ</button><button class="main" id="b4">先バレまでスキップ</button></div>
+<div class="row"><button class="main" id="b10">10回転</button><button class="main" id="b100">100回転</button><button class="main" id="bz">全回転プレビュー</button><label>回転率<input id="rate" type="number" value="18" min="10" max="30" style="width:48px">/千円</label></div>
+<div class="row"><select id="spd"><option value="1">通常</option><option value="0.25">高速</option></select>
+<select id="pvc"><option value="k">先バレ:小松</option><option value="t">先バレ:テディベア</option><option value="d">先バレ:ドルイド</option><option value="m">先バレ:水戸部</option></select>
+<label><input type="checkbox" id="pvon" checked>先バレ</label><label><input type="checkbox" id="snd" checked>音</label><label><input type="checkbox" id="bgm" checked>BGM</label></div>
+<canvas id="gr" width="440" height="190" style="width:100%;background:var(--card);border:2px solid var(--line);border-radius:10px"></canvas><div id="bd" style="font-size:12px;text-align:center;margin:4px 0"></div><div id="log"></div>
+<p style="font-size:11px;opacity:.7;text-align:center">ファン制作の架空機種です。実在の機種・メーカーとは無関係です。</p>
+<script>
+const $=id=>document.getElementById(id),R=Math.random,pick=a=>a[Math.floor(R()*a.length)];
+const P={n:1/319.7,j:1/73,r:1/73,h:1/64};
+let S={mode:'n',spins:0,yen:0,balls:0,ren:0,jl:0,st:0,rb:0,q:[],ns:0,fh:[]},busy=false,auto=false;
+const fast=()=>+$('spd').value,sleep=ms=>new Promise(r=>setTimeout(r,ms*fast()));
+let AC;
+function tone(f,d=.12,t='square',at=0,v=.07){if(!$('snd').checked)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime+at;o.type=t;o.frequency.value=f;g.gain.setValueAtTime(v,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+d)}catch(e){}}
+function sweep(a,b,d){if(!$('snd').checked)return;try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain(),s=AC.currentTime;o.type='sawtooth';o.frequency.setValueAtTime(a,s);o.frequency.exponentialRampToValueAtTime(b,s+d);g.gain.setValueAtTime(.1,s);g.gain.exponentialRampToValueAtTime(.001,s+d);o.connect(g);g.connect(AC.destination);o.start(s);o.stop(s+d)}catch(e){}}
+const jingle=a=>a.forEach((f,i)=>tone(f,.18,'triangle',i*.12));
+const sfx={ok:()=>jingle([523,659,784,1047,1319]),bad:()=>jingle([300,240,180]),dokun:()=>{tone(70,.2,'sine');tone(70,.2,'sine',.3)},puchun:()=>tone(120,.08,'sawtooth'),lever:()=>{tone(150,.1,'sawtooth');tone(90,.12,'square',.1)},bokyun:()=>{sweep(1200,60,.55);tone(2000,.05,'square',.5)},hit:()=>jingle([784,988,1175,1568]),cut:()=>tone(900,.1,'sawtooth')};
+function wpick(a,hit){const w=a.map(x=>x.s*(hit?x.e:1-x.e)),t=w.reduce((p,c)=>p+c,0)||1;let r=R()*t;for(let i=0;i<a.length;i++){if((r-=w[i])<=0)return a[i]}return a[a.length-1]}
+/* characters */
+const CH={m:['#222','#4fc3f7',34,30,0,0,1],k:['#5a3a1a','#e57373',34,30,1,1,1],f:['#333','#81c784',34,30,0,0,1],t:['#222','#ffd54f',16,34,0,0,.78],g:['#222','#ffd54f',16,34,0,0,.78]};
+function ch(n,closed){const [hc,sc,bw,bh,af,li,sk]=CH[n]||CH.m,cy=100-bh-14;
+return `<svg width="64" height="92" viewBox="0 0 70 100"><g transform="translate(35 100) scale(${sk}) translate(-35 -100)"><rect x="${35-bw/2}" y="${100-bh}" width="${bw}" height="${bh}" rx="6" fill="${sc}"/>${af?`<circle cx="35" cy="${cy-4}" r="25" fill="${hc}"/>`:''}<circle cx="35" cy="${cy}" r="14" fill="#ffd9b0"/>${af?'':`<path d="M21 ${cy} a14 14 0 0 1 28 0z" fill="${hc}"/>`}${closed?`<path d="M28 ${cy+1}h5M38 ${cy+1}h5" stroke="#000" stroke-width="2"/>`:`<circle cx="30" cy="${cy+1}" r="2"/><circle cx="40" cy="${cy+1}" r="2"/>`}${li?`<ellipse cx="35" cy="${cy+8}" rx="8" ry="4.5" fill="#c2185b"/>`:`<path d="M31 ${cy+8}h8" stroke="#000" stroke-width="2"/>`}</g></svg>`}
+const NM={m:'水戸部',k:'小松',f:'前島',t:'坪'};
+/* tables */
+const HK=[{k:'n',a:0,e:.05},{k:'b',a:.12,e:.12},{k:'g',a:.17,e:.3},{k:'r',a:.12,e:.65},{k:'y',a:.08,e:.85},{k:'p',a:.03,e:1},{k:'nasu',a:.06,e:.25},{k:'bat',a:.08,e:.7},{k:'mizu',a:.02,e:.99}];
+const COL={b:'#3b82f6',g:'#22c55e',r:'#ef4444',y:'#facc15',p:'linear-gradient(135deg,#f0f,#0ff,#ff0)',n:'#999',nasu:'#7b2d8e',mizu:'#06b6d4',bat:'#444'};
+const HKR=[{k:'g',a:.25,e:.5},{k:'r',a:.3,e:.9},{k:'y',a:.15,e:1},{k:'p',a:.05,e:1},{k:'mizu',a:.03,e:1},{k:'bat',a:.1,e:.95}];
+const CUT=[{k:'白',c:'#fff',a:.03,e:.02},{k:'赤',c:'#f33',a:.2,e:.5},{k:'金',c:'#fc0',a:.12,e:.95},{k:'虹',c:'linear-gradient(90deg,#f0f,#0ff,#ff0,#f0f)',a:.04,e:1}];
+const PVI={m:[{a:.2,e:.99,t:3}],d:[{a:.15,e:.7,t:2}],t:[{a:.15,e:.5,t:1}]};
+const KM=[{a:.08,e:.1,n:1},{a:.08,e:.2,n:2},{a:.08,e:.35,n:3},{a:.08,e:.6,n:4},{a:.1,e:.9,n:5}];
+const PVT={t:['🧸テディベアがぽとっと落ちた…','🧸テディベアがロッカーにぶち当たる!','🧸ロッカーが大きく凹んだ!!','🧸テディベア「キューピーマヨネーズ」!!!'],
+d:['ドルイド「ドルクマ!」','ドルイド「ドルクマ!」','ドルイド「ドルクマ!」','ドルイド「ドルクマ!」'],
+m:['水戸部「ん?」','水戸部がロッカーを見ている…','水戸部「ドルクマ」!!','水戸部「キューピーマヨネーズ」!!!']};
+const RC0=[
+{s:1,e:.4,n:'水戸部不登校リーチ',sc:h=>[['学校どうする?',['m']],['ドクン…ドクン…',['m'],'dokun'],h?['水戸部「…いや、行くわ」',['m']]:['水戸部「学校に行けたら行くわ」',['m']]]},
+{s:1,e:.7,n:'坪を倒せリーチ',sc:h=>[['坪を倒せ!!',['m','t']],['水戸部 vs 坪',['m','t']],h?['水戸部が坪に勝った!!',['m']]:['坪に返り討ちにあった…',['t']]]},
+...[['f',.1],['t',.25],['k',.5]].map(([c,e])=>({s:1,e,n:'駆けっこ',sc:h=>[['駆けっこチャレンジ! 相手は'+NM[c],['m',c]],['よーい…',['m',c]],['ダッシュ!!',['m',c]],h?['水戸部が先にゴール!',['m']]:['あと一歩…負けた',[c]]]})),
+...[['k',.7,'小松「マジでシャレにならないって!」'],['t',.6,'坪「い、痛い…」'],['f',.3,'前島「それはズルいわ」']].map(([c,e,l])=>({s:1,e,n:'vsバトル',sc:h=>[['vsバトル! 相手は'+NM[c],['m',c]],['どりゃあ!!',['m',c],'cut'],h?[l,[c]]:['水戸部は返り討ちに…',[c]]]}))];
+const AE=[[.1,.4],[.06,.7],[.3,.1],[.13,.25],[.08,.5],[.05,.7],[.06,.6],[.1,.3]];
+const RC=[...RC0.map((r,i)=>({...r,a:AE[i][0],e:AE[i][1]})),{a:.12,e:.03,n:'ノーマルリーチ',sc:h=>[['リーチ!',['m']],h?['当たり!',['m']]:['…ハズレ',['m']]]}];
+const RCR=[0,1,4,5,6].map(i=>({...RC[i],a:.2}));
+/* holds */
+function newHold(){const hit=R()<P[S.mode],k=ev(S.mode==='r'||S.mode==='h'?HKR:HK,hit,P[S.mode],1)||HK[0],h={hit,k:k.k,pay:R()<(S.mode==='h'?.7:.6)?1500:750};
+if(k.k==='bat'){h.col=hit?(R()<.3?'p':R()<.6?'y':'r'):(R()<.8?'r':'y');h.bat=1;setTimeout(()=>{h.bat=0;drawQ()},1200)}
+h.b15=h.hit&&(S.mode==='r'||S.mode==='h')&&h.pay===1500&&R()<.35;return h}
+function fill(){S.q=[];for(let i=0;i<4;i++)S.q.push(newHold())}
+function drawQ(){$('hold').innerHTML=S.q.map(h=>{let k=h.k==='bat'&&!h.bat?h.col:h.k,t='🧸';if(k==='n')t='●';if(k==='nasu')t='🍆';if(k==='mizu')t='水';if(k==='bat')t='🦇';return `<div class="h" style="background:${COL[k]}">${t}${h.b15?'<i>1500</i>':''}</div>`}).join('')}
+const MN={n:'通常',j:'時短',r:'LUSH',h:'上位LUSH86'};
+function hud(){drawG();bdUp();const m=S.mode,st=m==='j'?`残${S.jl}`:(m==='r'||m==='h')?`ST残${S.st}`:'';
+$('hud').innerHTML=`<div>使用金額<b>${Math.round(S.yen).toLocaleString()}円</b></div><div>総回転<b>${S.spins}</b></div><div>出玉<b>${S.balls.toLocaleString()}</b></div><div>状態<b>${MN[m]}</b>${st}</div><div>連チャン<b>${S.ren}</b></div><div>ハマリ<b>${S.ns}回転</b></div><div>初当たり<b>${S.fh.length}回</b></div><div>収支<b>${Math.round(S.balls*4-S.yen).toLocaleString()}円</b></div>`}
+/* honest probability: P(hit|item)=e */
+const mw=(x,p,rh,k=1)=>k*p*rh*x.a*(1-x.e)/(x.e*(1-p));
+function ev(items,hit,p,rh,k=1){let r=R();if(hit){for(const x of items){if((r-=x.a*rh)<0)return x}return null}for(const x of items){if(x.e>=1)continue;if((r-=mw(x,p,rh,k))<0)return x}return null}
+function Q(items,p,rh,k=1){let m=0;for(const x of items)m+=mw(x,p,rh,k);return p*rh/(p*rh+(1-p)*m)}
+function simEV(){let t=0,N=30000;for(let i=0;i<N;i++){let b=300;if(R()>=.71){let j=0;for(let k=0;k<50;k++)if(R()<1/73){j=1;break}if(!j){t+=b;continue}b+=300}let up=false;for(;;){let hit=0;const p=up?1/64:1/73;for(let k=0;k<125;k++)if(R()<p){hit=1;break}if(!hit)break;b+=R()<(up?.7:.6)?1500:750;if(!up&&R()<1/3)up=true}t+=b}return t/N}
+const EVB=simEV(),BD=250*319.7/EVB,HI=[0];
+function bdUp(){const r=+$('rate').value||18;$('bd').textContent=`ボーダー ${BD.toFixed(1)}回/千円(等価)・設定${r}回 → 期待収支 ${Math.round(r*EVB*4/319.7-1000)}円/千円(1初当たり平均${Math.round(EVB)}発)`}
+function drawG(){const c=$('gr'),x=c.getContext('2d'),W=c.width,H=c.height;x.clearRect(0,0,W,H);const n=HI.length,st=Math.ceil(n/400);let mn=0,mx=0;for(let i=0;i<n;i+=st){mn=Math.min(mn,HI[i]);mx=Math.max(mx,HI[i])}if(mx===mn)mx=mn+1000;const y=v=>H-8-(v-mn)/(mx-mn)*(H-16);x.strokeStyle='#999';x.lineWidth=1;x.beginPath();x.moveTo(0,y(0));x.lineTo(W,y(0));x.stroke();x.strokeStyle='#e8318a';x.lineWidth=2;x.beginPath();for(let i=0;i<n;i+=st){const px=i/Math.max(n-1,1)*W;i?x.lineTo(px,y(HI[i])):x.moveTo(px,y(HI[i]))}x.stroke();x.fillStyle='#888';x.font='11px sans-serif';x.fillText('収支(円) 最大'+Math.round(mx)+' 最小'+Math.round(mn),4,12)}
+function face(closed){return '<svg width="100" height="100" viewBox="0 0 100 100"><rect x="20" y="82" width="60" height="30" rx="10" fill="#4fc3f7"/><circle cx="50" cy="48" r="32" fill="#ffd9b0"/><path d="M18 46a32 32 0 0 1 64 0q-8-14-32-14t-32 14z" fill="#222"/>'+(closed?'<path d="M32 52h12M56 52h12" stroke="#000" stroke-width="3"/>':'<circle cx="38" cy="52" r="4"/><circle cx="62" cy="52" r="4"/>')+'<path d="M40 68q10 8 20 0" stroke="#000" stroke-width="3" fill="none"/></svg>'}
+const bf=(cl,bg,t)=>{const c=$('cut');c.style.background=bg;c.innerHTML='<div style="transform:scale(2.3)">'+face(cl)+'</div><div style="position:absolute;bottom:10px;font-size:22px">'+t+'</div>';c.style.display='flex'};
+function leverScene(){return new Promise(res=>{const c=$('cut');c.style.background='rgba(0,0,0,.65)';c.innerHTML='<div style="text-align:center"><div style="font-size:24px">レバー出現!!</div><div id="bl" class="lvr"><i></i></div><div style="font-size:14px">タップして引け!</div></div>';c.style.display='flex';sfx.hit();let d=0;const go=()=>{if(d)return;d=1;c.querySelector('#bl').classList.add('pull');sfx.lever();setTimeout(()=>{c.style.display='none';c.onclick=null;res()},500)};c.onclick=go;setTimeout(go,auto?900:3500)})}
+function pull(){if(busy)return;const l=$('lv');l.classList.add('pull');sfx.lever();setTimeout(()=>l.classList.remove('pull'),350);run(0)}
+/* BGM */
+const MH=[880,1047,1319,1047,1760,1568,1319,1047,988,1175,1480,1175,1976,1760,1480,1175],BH=[110,110,131,110,147,147,131,98];
+function hot(i){tone(MH[i],.1,'sawtooth',0,.04);tone(MH[i]/2,.1,'square',0,.025);tone(BH[i%8],.12,'square',0,.05);if(i%4===0)sweep(160,40,.12);if(i%2===1)tone(7000,.02,'square',0,.012)}
+let bt=0,bgmS=0;const MEL=[523,659,784,659,880,784,659,523,587,698,880,698,988,880,784,659],BAS=[131,131,175,175,196,196,147,131];
+function bgmStart(){if(bgmS)return;bgmS=1;(function lp(){const r=S.mode==='r'||S.mode==='h',hh=S.mode==='h',i=bt++%16;if(hh){if($('bgm').checked&&$('snd').checked)hot(i);return setTimeout(lp,105)}if($('bgm').checked&&$('snd').checked){tone(MEL[i]*(r?1.5:1),.15,'triangle',0,.035);if(i%2==0)tone(BAS[i>>1]*(r?1.5:1),.25,'sine',0,.06);if(i%4==2)tone(2000,.03,'square',0,.015)}setTimeout(lp,r?130:190)})()}
+document.addEventListener('pointerdown',bgmStart,{once:true});
+/* logic */
+function step(){const m=S.mode;if(!S.q.length)fill();const h=S.q.shift();S.q.push(newHold());S.spins++;
+if(m==='n'){S.yen+=1000/(+$('rate').value||18);S.ns++}if(m==='j')S.jl--;const rush=m==='r'||m==='h';if(rush)S.st--;
+const e={m,hit:h.hit,h};
+if(h.hit){
+ if(!rush){S.balls+=300;if(m==='n'){e.at=S.ns;S.fh.push(S.ns);S.ns=0;e.zen=R()<.001;e.to=(e.zen||R()<.71)?'r':'j'}else e.to='r';
+  if(e.to==='r'){e.enter=1;S.mode='r';S.st=125;S.ren=0;S.rb=300}else{S.mode='j';S.jl=50}}
+ else{e.pay=h.pay;S.balls+=e.pay;S.ren++;S.rb+=e.pay;S.st=125;e.to=m;if(m==='r'&&R()<1/3){e.up=1;S.mode='h';e.to='h'}}
+ fill()}
+else{if(m==='j'&&S.jl<=0){S.mode='n';e.end='j';fill()}
+ if(rush&&S.st<=0){S.mode='n';e.end='r';e.total=S.rb;e.ren=S.ren;fill()}}
+const p0=P[m],rh=rush?.2:.92;e.reach=(h.hit&&!rush&&R()<.25)?null:ev(rush?RCR:RC,h.hit,p0,rh,rush?1:4);if(e.reach){e.cut=ev(CUT,h.hit,Q(rush?RCR:RC,p0,rh,rush?1:4),1)}
+
+
+if($('pvon').checked){const c=$('pvc').value,x=ev(c==='k'?KM:PVI[c],h.hit,p0,1);if(x)e.pv=c==='k'?{c,n:x.n}:{c,t:x.t}}
+HI.push(S.balls*4-S.yen);return e}
+/* presentation */
+function say(t,cs=[],bg,closed){$('msg').textContent=t;$('chars').innerHTML=cs.map(c=>ch(c,closed)).join('');if(bg)$('stage').style.background=bg}
+const rd=v=>$('reels').children;
+function setR(a){[...$('reels').children].forEach((s,i)=>s.textContent=a[i])}
+let spinT;function spinR(on){clearInterval(spinT);if(on)spinT=setInterval(()=>setR([1,2,3].map(()=>Math.floor(R()*9)+1)),70)}
+async function flash(txt,bg,ms=700){const c=$('cut');c.style.background=bg;c.innerHTML='<div class="zoom">'+face()+'</div><div style="position:absolute;bottom:8px;font-size:22px">'+txt+'カットイン!</div>';c.style.display='flex';sfx.cut();await sleep(ms);c.style.display='none'}
+async function bigTitle(t,ms=1800){const c=$('title');c.textContent=t;c.style.display='flex';await sleep(ms);c.style.display='none'}
+async function present(e){
+const rush=e.m==='r'||e.m==='h';
+say(rush?'LUSH中!':'回転中…',[],rush?'#4a1a6b':'#14213d');spinR(1);drawQ();hud();tone(660,.06);
+if(e.pv){sfx.bokyun();say('…!?',[],'#14213d');await sleep(1000);let t;if(e.pv.c==='k'){t='小松「マジでシャレになんないって'+'!'.repeat(e.pv.n)+'」';say(t,['k']);tone(400+e.pv.n*80,.2)}else{t=PVT[e.pv.c][e.pv.t];say(t,[e.pv.c==='m'?'m':'g'].filter(x=>x==='m'));tone(300+e.pv.t*150,.25)}
+ await sleep(1100)}
+if(e.cut){await flash(e.cut.k,e.cut.c,900)}
+const hitDigit=e.to==='j'?pick([2,4,6,8]):pick([1,3,5,7,9]);
+if(e.reach){const sc=e.reach.sc(e.hit);say(e.reach.n+'!',['m']);tone(500,.3);await sleep(900);spinR(0);const d=e.hit?hitDigit:pick([1,2,3,4,5,6,8,9]);e.rd=d;setR([d,'?',d]);
+ for(const [t,cs,s] of sc){say(t,cs);if(s&&sfx[s])sfx[s]();else tone(440,.1);await sleep(1100)}}
+else if(e.hit&&!e.prev){if(rush&&e.pay!==1500){say('チャンス!',['m'],'#b8860b');sfx.hit();await sleep(700)}else{say('',['m'],'#b8860b');await leverScene()}}
+else await sleep(450);
+spinR(0);
+if(e.hit){setR(e.zen?[7,7,7]:[hitDigit,hitDigit,hitDigit]);}
+else{const a=e.reach?e.rd:Math.floor(R()*9)+1;let b=Math.floor(R()*9)+1;if(b===a)b=a%9+1;let c=Math.floor(R()*9)+1;if(c===a)c=a%9+1;setR(e.reach?[a,b,a]:[a,b,c])}
+if(!e.hit){if(e.end==='r'){sfx.bad();say(`LUSH終了… ${e.ren}連・総獲得${e.total}発`,['m'],'#222');await sleep(1800);$('log').textContent=`前回LUSH: ${e.ren}連 ${e.total}発`}
+ else if(e.end==='j'){sfx.bad();say('時短終了…',['m'],'#222');await sleep(1000)}
+ else if(e.reach||e.pv){sfx.bad();say('ハズレ…',['m'],'#14213d');await sleep(500)}
+ drawQ();hud();return}
+$('stage').classList.add('shake');setTimeout(()=>$('stage').classList.remove('shake'),1000);
+sfx.ok();if(e.at!=null){say(e.at+'回転で初当たり!',['m'],'#b8860b');$('log').textContent='初当たり履歴: '+S.fh.slice(-6).join(' / ')+' 回転';await sleep(1400)}
+if(e.zen){say('全回転!!',['m','k'],'#ff2d75');await sleep(1300);say('～週末世界～ 小松と水戸部の二人だけになった。小学校へ向かう…',['k','m'],'#1d3557');await sleep(2600);
+ say('小松「俺たちだけになっちまったな」',['k','m']);await sleep(2000);say('水戸部「いやこんな世界でもまだ希望はあるはずだ」',['k','m']);await sleep(2300);
+ say('…二人は黙って夕日に向かって歩き出した',['k','m'],'linear-gradient(#ff7b00,#ffb347)');await sleep(2800)}
+if(e.prev){drawQ();hud();return}if(e.enter){bf(1,'#111','LUSHチャレンジ…');await sleep(1500);bf(0,'#ffd166','水戸部が目を開けた!!');jingle([659,784,988,1319,1568]);await sleep(900);await bigTitle('LUSH突入!!',1200);$('cut').style.display='none'}
+else if(e.to==='j'){bf(1,'#111','LUSHチャレンジ…');await sleep(1500);bf(1,'#222','水戸部は目を開けなかった…');await sleep(1700);$('cut').style.display='none';say('時短50回! 引き戻せ!',['m'],'#2a9d8f');await sleep(1200)}
+else if(e.up){$('stage').style.background='#000';sfx.puchun();await bigTitle('',500);jingle([523,784,1047,1568,2093]);await bigTitle('超大輝LUSH86',2200)}
+else{say(`LUSH大当たり! +${e.pay}発(${S.ren}連)`,['m'],e.pay===1500?'#b8860b':'#4a1a6b');await sleep(900)}
+drawQ();hud()}
+async function run(skip){if(busy)return;busy=true;let g=0;
+do{let e;if(skip){do{e=step()}while(!e.hit&&!e.end&&!(skip===2&&e.pv)&&++g<30000)}else e=step();await present(e);await sleep(300);skip=false}while(auto);
+busy=false}
+$('b1').onclick=()=>run(0);$('b3').onclick=()=>run(1);
+async function runN(n){if(busy)return;busy=true;let hit=0;for(let i=0;i<n;i++){const e=step();if(e.hit){hit=1;await present(e);break}}if(!hit)say(n+'回転しました。当たりなし',['m']);busy=false;drawQ();hud()}
+$('b10').onclick=()=>runN(10);$('b4').onclick=()=>run(2);$('bz').onclick=async()=>{if(busy)return;busy=true;await present({m:'n',hit:true,zen:1,prev:1,to:'r'});busy=false};$('b100').onclick=()=>runN(100);$('rate').onchange=hud;
+$('b2').onclick=()=>{auto=!auto;$('b2').classList.toggle('on',auto);$('b2').textContent=auto?'オート停止':'オート';if(auto)run(0)};
+fill();drawQ();hud();say('スタートを押してね',['m','k','f','t']);
+</script></body></html>
